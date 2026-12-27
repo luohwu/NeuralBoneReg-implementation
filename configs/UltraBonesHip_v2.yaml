@@ -1,6 +1,6 @@
 # UltraBonesHip v2. main_UltraBonesHip.py downloads the 15 pairs of point cloud and CT mesh (33 MB)
 # from this dataset on its first run, so nothing has to be reconstructed.
-hf_repo: "luohwu/UltraBonesHip-v2"
+hf_repo: "NeuralBoneReg/UltraBonesHip-v2"
 
 seed_number: 50
 

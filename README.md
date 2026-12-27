@@ -4,7 +4,7 @@ This repository contains the official implementation of NeuralBoneReg. For the p
 
 This is the full release: the implementation together with all three evaluation datasets (**UltraBonesHip**, **UltraBones100k**, and **SpineDepth**) is now publicly available (see [Dataset](#3-dataset)).
 
-<mark>**New: UltraBonesHip v2.** We recommend [UltraBonesHip v2](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2),
+<mark>**New: UltraBonesHip v2.** We recommend [UltraBonesHip v2](https://huggingface.co/datasets/NeuralBoneReg/UltraBonesHip-v2),
 which provides bone labels, more ultrasound images, and point clouds that are ready to register. One command
 downloads and registers them (see [Running](#running)).</mark>
 
@@ -75,7 +75,7 @@ case, a **preoperative CT bone mesh** (`.stl`) and one or more **intraoperative 
 | Dataset | Modality | Anatomy | Source | How it becomes ready |
 |---|---|---|---|---|
 | **SpineDepth** | RGB-D | lumbar vertebrae (L1–L5) | [Hugging Face](https://huggingface.co/datasets/luohwu/SpineDepth_segmented) | auto-downloaded on first run (no manual step) |
-| **UltraBonesHip v2** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2) | auto-downloaded on first run (no manual step) |
+| **UltraBonesHip v2** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/NeuralBoneReg/UltraBonesHip-v2) | auto-downloaded on first run (no manual step) |
 | **UltraBonesHip v1** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/luohwu/UltraBonesHip) | download raw US, then run the reconstruction once |
 | **UltraBones100k** | ultrasound | fibula, tibia | [GitHub](https://github.com/luohwu/UltraBones100k) | download, then built on first run |
 
@@ -118,7 +118,7 @@ into `./data/SpineDepth/` on first run; no manual step is required.
 ### UltraBonesHip v2 (automatic)
 
 With `configs/UltraBonesHip_v2.yaml`, `main_UltraBonesHip.py` downloads the `registration/` folder of
-[luohwu/UltraBonesHip-v2](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2) (33 MB, without the
+[NeuralBoneReg/UltraBonesHip-v2](https://huggingface.co/datasets/NeuralBoneReg/UltraBonesHip-v2) (33 MB, without the
 ultrasound images) into `./data/UltraBonesHip_v2/` on first run; no manual step is required. It holds one
 point cloud and one CT bone mesh per bone: `left_femur`, `right_femur`, and `pelvis` for `specimen00`–`specimen04`.
 

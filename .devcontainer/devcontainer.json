@@ -1,5 +1,5 @@
 {
-  "name": "NeuralBoneReg (CUDA + Claude Code)",
+  "name": "NeuralBoneReg (CUDA)",
   "build": {
     "context": "..",
     "dockerfile": "../Dockerfile"
@@ -9,35 +9,18 @@
   "workspaceFolder": "/workspace",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
 
-  // Mount the RAW datasets read by the reconstruction / data-prep steps:
-  //   /mnt/UltraBonesHip  -> reconstruction/conf/reconstruction.yaml dataset_root
+  // The raw datasets that the reconstruction / data-prep steps read:
+  //   /mnt/UltraBonesHip  -> reconstruction/conf/reconstruction.yaml dataset_root (UltraBonesHip v1)
   //   /mnt/UltraBones100k -> main_UltraBones100k.py data prep (merge + denoise per-record pcds)
-  // Edit the host paths below for your machine. NOTE: changing mounts requires a
-  // devcontainer rebuild ("Dev Containers: Rebuild Container").
+  // To use one of them, remove the "//" in front of its line below and set the path on your machine
+  // (UltraBonesHip v2 and SpineDepth need no mount). NOTE: changing mounts requires a devcontainer
+  // rebuild ("Dev Containers: Rebuild Container").
   "mounts": [
-    "source=F:/UltraBonesHip,target=/mnt/UltraBonesHip,type=bind,consistency=cached",
-    "source=F:/UltraBones100k,target=/mnt/UltraBones100k,type=bind,consistency=cached"
+    // "source=/path/to/UltraBonesHip,target=/mnt/UltraBonesHip,type=bind,consistency=cached",
+    // "source=/path/to/UltraBones100k,target=/mnt/UltraBones100k,type=bind,consistency=cached"
   ],
 
   "runArgs": ["--gpus", "all", "--shm-size=16g"],
-
-  // Node is needed to install the Claude Code CLI.
-  "features": {
-    "ghcr.io/devcontainers/features/node:1": {}
-  },
-
-  // Install the Claude Code CLI and apply the container-only no-prompt settings
-  // (kept out of the committed project settings so they only apply in-container).
-  // Also symlink Claude's auto-memory dir to the bind-mounted workspace so it survives
-  // container rebuilds (the container FS is ephemeral; /workspace is persisted on the host).
-  "postCreateCommand": "npm install -g @anthropic-ai/claude-code && mkdir -p /root/.claude && cp .devcontainer/claude-settings.json /root/.claude/settings.json && mkdir -p /root/.claude/projects/-workspace /workspace/.claude-memory && rm -rf /root/.claude/projects/-workspace/memory && ln -sfn /workspace/.claude-memory /root/.claude/projects/-workspace/memory",
-
-  // IS_SANDBOX lets Claude Code bypass permissions while running as root inside
-  // this isolated container, so no 'yes' prompts. The destructive-command circuit
-  // breaker (e.g. rm -rf /) still applies.
-  "containerEnv": {
-    "IS_SANDBOX": "1"
-  },
 
   "customizations": {
     "vscode": {
@@ -47,8 +30,7 @@
       },
       "extensions": [
         "ms-python.python",
-        "ms-python.vscode-pylance",
-        "anthropic.claude-code"
+        "ms-python.vscode-pylance"
       ]
     }
   },

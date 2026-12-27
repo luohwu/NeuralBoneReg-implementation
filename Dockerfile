@@ -1,7 +1,8 @@
 # CUDA 12.8 build: its PyTorch wheels ship sm_120 (Blackwell) kernels, which the
 # cu126 image lacks. Required for RTX 50-series (5080/5090, sm_120). The cu126
 # image only covered up to sm_90, so those GPUs hit "no kernel image is available".
-FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-devel
+# The digest makes sure that the image stays the same: PyTorch 2.7.1, CUDA 12.8, Python 3.11, Ubuntu 22.04.
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-devel@sha256:3d614dfd422b7e43647491cbf07d6acc516c032fc49c594a94afdebd52552fb9
 
 WORKDIR /workspace
 
@@ -16,23 +17,9 @@ RUN apt-get update \
         libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --upgrade pip \
-    && pip install --no-cache-dir \
-        pyyaml \
-        tqdm \
-        huggingface_hub \
-        pyhocon \
-        open3d \
-        scipy \
-        pandas \
-        trimesh \
-        opencv-python \
-        scikit-image \
-        Pillow \
-        segmentation-models-pytorch==0.3.3
-# (torchvision ships in the base pytorch image. pyyaml/tqdm/pyhocon are the registration
-#  runtime deps and huggingface_hub auto-downloads the SpineDepth dataset + segmentation
-#  model; the rest are the reconstruction package deps -- see reconstruction/requirements.txt)
+# Every Python package with its exact version, also those of the reconstruction.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 COPY extensions ./extensions
 

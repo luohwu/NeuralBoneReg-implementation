@@ -64,8 +64,8 @@ expected and intentional (we align to the CT segmentations).
 
 ## Install
 
-The core NeuralBoneReg environment already provides `torch`, `open3d`, `numpy`,
-`scipy`, `pyyaml`. Add the extra dependencies:
+The image of this repository already has everything. In an environment of your own that has
+PyTorch 2.7.1 and torchvision 0.22.1, install the packages of the image, in the same versions:
 
 ```bash
 pip install -r reconstruction/requirements.txt

@@ -4,6 +4,10 @@ This repository contains the official implementation of NeuralBoneReg. For the p
 
 This is the full release: the implementation together with all three evaluation datasets (**UltraBonesHip**, **UltraBones100k**, and **SpineDepth**) is now publicly available (see [Dataset](#3-dataset)).
 
+<mark>**New: UltraBonesHip v2.** We recommend [UltraBonesHip v2](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2),
+which provides bone labels, more ultrasound images, and point clouds that are ready to register. One command
+downloads and registers them (see [Running](#running)).</mark>
+
 
 ## Table of Contents
 
@@ -26,10 +30,12 @@ This is the full release: the implementation together with all three evaluation 
 │   └── UltraBonesHip/
 ├── configs/                 # runtime configuration files
 │   ├── UltraBonesHip.yaml
+│   ├── UltraBonesHip_v2.yaml
 │   ├── spinedepth.yaml
 │   └── ultrabones100k.yaml
 ├── data/                    # datasets (downloaded / reconstructed here)
 │   ├── UltraBonesHip/
+│   ├── UltraBonesHip_v2/
 │   ├── SpineDepth/
 │   └── UltraBones100k/
 ├── models/                  # model implementations
@@ -39,12 +45,12 @@ This is the full release: the implementation together with all three evaluation 
 ├── extensions/              # CUDA Chamfer distance extension
 ├── utilities/               # helper utilities
 ├── Dockerfile               # CUDA-enabled container image
-├── main_UltraBonesHip.py    # UltraBonesHip entry script
+├── main_UltraBonesHip.py    # UltraBonesHip entry script (v1 and v2; auto-downloads v2's clouds from HF)
 ├── main_SpineDepth.py       # SpineDepth entry script (auto-downloads dataset from HF)
 ├── main_UltraBones100k.py   # UltraBones100k entry script (fibula & tibia)
 ├── registration_core.py     # shared registration + evaluation
 ├── README.md
-└── requirements.txt         # Python dependencies
+└── requirements.txt         # the image's Python packages, with exact versions
 ```
 
 ## 2. Requirements
@@ -56,7 +62,9 @@ Both installation options below are container-based, so the host only needs:
 - For the Dev Container option: **VS Code** with the **Dev Containers** extension.
 
 All Python dependencies and the CUDA Chamfer extension are prebuilt inside the image
-(from the `Dockerfile`), so there is no separate Python/`pip` setup on the host.
+(from the `Dockerfile`), so there is no separate Python/`pip` setup on the host. All versions are
+fixed: the `Dockerfile` names its base image (PyTorch 2.7.1, CUDA 12.8, Python 3.11) by digest, and
+`requirements.txt` gives the exact version of every Python package.
 
 ## 3. Dataset
 
@@ -67,12 +75,14 @@ case, a **preoperative CT bone mesh** (`.stl`) and one or more **intraoperative 
 | Dataset | Modality | Anatomy | Source | How it becomes ready |
 |---|---|---|---|---|
 | **SpineDepth** | RGB-D | lumbar vertebrae (L1–L5) | [Hugging Face](https://huggingface.co/datasets/luohwu/SpineDepth_segmented) | auto-downloaded on first run (no manual step) |
-| **UltraBonesHip** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/luohwu/UltraBonesHip) | download raw US; reconstructed automatically on first run |
+| **UltraBonesHip v2** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2) | auto-downloaded on first run (no manual step) |
+| **UltraBonesHip v1** | ultrasound | femur (left / right), pelvis | [Hugging Face](https://huggingface.co/datasets/luohwu/UltraBonesHip) | download raw US, then run the reconstruction once |
 | **UltraBones100k** | ultrasound | fibula, tibia | [GitHub](https://github.com/luohwu/UltraBones100k) | download, then built on first run |
 
-For the datasets you download yourself (UltraBonesHip, UltraBones100k), unpack each to a host
+For the datasets you download yourself (UltraBonesHip v1, UltraBones100k), unpack each to a host
 folder and **mount it into the container**. Where to set that path is described in
-[Installation](#4-installation). SpineDepth needs nothing: the entry point fetches it for you.
+[Installation](#4-installation). SpineDepth and UltraBonesHip v2 need nothing: the entry point fetches
+them for you.
 
 ### Data layout
 
@@ -80,6 +90,10 @@ folder and **mount it into the container**. Where to set that path is described 
 ./data/UltraBonesHip/
 ├── preoperative/    specimenNN_<anatomy>.stl     (CT bone meshes; anatomy = left_femur | right_femur | pelvis)
 └── intraoperative/  specimenNN_<anatomy>.xyz     (reconstructed US clouds)
+
+./data/UltraBonesHip_v2/registration/
+├── preoperative/    specimenNN_<anatomy>.stl
+└── intraoperative/  specimenNN_<anatomy>.xyz
 
 ./data/SpineDepth/
 ├── preoperative/    <specimen>_<level>.stl
@@ -101,9 +115,20 @@ case) before registration.
 ([luohwu/SpineDepth_segmented](https://huggingface.co/datasets/luohwu/SpineDepth_segmented))
 into `./data/SpineDepth/` on first run; no manual step is required.
 
-### UltraBonesHip (download, then auto-reconstructed)
+### UltraBonesHip v2 (automatic)
 
-UltraBonesHip is reconstructed from raw ultrasound. Download the dataset from the Hugging Face
+With `configs/UltraBonesHip_v2.yaml`, `main_UltraBonesHip.py` downloads the `registration/` folder of
+[luohwu/UltraBonesHip-v2](https://huggingface.co/datasets/luohwu/UltraBonesHip-v2) (33 MB, without the
+ultrasound images) into `./data/UltraBonesHip_v2/` on first run; no manual step is required. It holds one
+point cloud and one CT bone mesh per bone: `left_femur`, `right_femur`, and `pelvis` for `specimen00`–`specimen04`.
+
+Compared with v1, the point clouds were reconstructed from more than twice as many ultrasound images, using
+segmentation networks trained on UltraBonesHip instead of UltraBones100k (leave-one-specimen-out). They were
+downsampled to at most 40,000 points.
+
+### UltraBonesHip v1 (download, then reconstruct)
+
+UltraBonesHip v1 is reconstructed from raw ultrasound. Download the dataset from the Hugging Face
 Hub ([luohwu/UltraBonesHip](https://huggingface.co/datasets/luohwu/UltraBonesHip)), unpack it
 to a host folder, and mount it at `/mnt/UltraBonesHip` (see [Installation](#4-installation)). The
 unpacked folder is expected to look like:
@@ -126,8 +151,13 @@ unpacked folder is expected to look like:
         └── right_pelvis_coronal/
 ```
 
-**No separate reconstruction step is needed**: on its first run `main_UltraBonesHip.py`
-reconstructs the data itself: it segments the raw ultrasound, projects it to 3D, and writes the
+Then run the reconstruction once, from the repository root:
+
+```bash
+python -m reconstruction --config reconstruction/conf/reconstruction.yaml
+```
+
+It segments the raw ultrasound, projects it to 3D, and writes the
 intraoperative point clouds plus the matching preoperative CT meshes into `./data/UltraBonesHip/`
 (the bone-segmentation model is fetched from the Hugging Face Hub on first use). See
 [`reconstruction/README.md`](reconstruction/README.md) for details. The dataset covers
@@ -166,24 +196,25 @@ the CUDA Chamfer extension are prebuilt in the image, so there is no host-side P
 
 ### Where to set the dataset path
 
-UltraBonesHip and UltraBones100k are downloaded to a folder on your host (see
+UltraBonesHip v1 and UltraBones100k are downloaded to a folder on your host (see
 [Dataset](#3-dataset)) and **mounted into the container** at a fixed `/mnt` path. The container
 side never changes; you only set the **host path**, in `.devcontainer/devcontainer.json`
-(Option A) or with `-v` (Option B). SpineDepth needs no mount (it auto-downloads).
+(Option A) or with `-v` (Option B). SpineDepth and UltraBonesHip v2 need no mount (they auto-download).
 
 | Dataset | Mounted in container at | Set the host path via |
 |---|---|---|
-| UltraBonesHip | `/mnt/UltraBonesHip` | `mounts` in `.devcontainer/devcontainer.json` (A) / `-v` (B) |
+| UltraBonesHip v1 | `/mnt/UltraBonesHip` | `mounts` in `.devcontainer/devcontainer.json` (A) / `-v` (B) |
 | UltraBones100k | `/mnt/UltraBones100k` | `mounts` in `.devcontainer/devcontainer.json` (A) / `-v` (B) |
-| SpineDepth | n/a (auto-downloaded) | n/a |
+| SpineDepth, UltraBonesHip v2 | n/a (auto-downloaded) | n/a |
 
 ### Option A: Dev Container in VS Code (recommended)
 
-A ready-to-run environment in one click (the dev container also ships the Claude Code CLI).
+A ready-to-run environment in one click.
 
 1. Open the repository in VS Code (`code .`).
-2. Edit the `mounts` in `.devcontainer/devcontainer.json` so each dataset's **host path**
-   (`source=...`) points at your local copy; the container side (`target=/mnt/...`) stays as-is:
+2. UltraBonesHip v2 and SpineDepth: nothing to set. For UltraBonesHip v1 or UltraBones100k, activate the line
+   of the dataset under `mounts` in `.devcontainer/devcontainer.json` and set its **host path** (`source=...`)
+   to your local copy; the container side (`target=/mnt/...`) stays as-is:
 
    ```jsonc
    "mounts": [
@@ -192,34 +223,36 @@ A ready-to-run environment in one click (the dev container also ships the Claude
    ]
    ```
 
-   Keep only the line(s) for the dataset(s) you use; SpineDepth needs no mount.
 3. Run **Dev Containers: Reopen in Container** from the Command Palette (F1). The container builds
    from the `Dockerfile` and mounts the repo at `/workspace`. When the build finishes, prepare the
    data (see [Dataset](#3-dataset)) and run it (see [Running](#running) below).
 
 ### Option B: Docker
 
-Build the image and run it with GPU access, mounting the repo and (for UltraBonesHip /
-UltraBones100k) the dataset(s) at the `/mnt` paths above:
+Build the image and run it with GPU access, mounting the repo:
 
 ```bash
 docker build -t neuralbonereg .
 
-docker run --gpus all -it --shm-size=16g \
-  -v "$(pwd)":/workspace \
-  -v /path/to/UltraBonesHip:/mnt/UltraBonesHip \
-  -v /path/to/UltraBones100k:/mnt/UltraBones100k \
-  neuralbonereg
+docker run --gpus all -it --shm-size=16g -v "$(pwd)":/workspace neuralbonereg
 ```
 
-Keep only the dataset `-v` lines you need (SpineDepth needs none). Everything is already
+This is enough for UltraBonesHip v2 and SpineDepth. For UltraBonesHip v1 or UltraBones100k, also mount the dataset
+at its `/mnt` path above: add `-v /path/to/UltraBonesHip:/mnt/UltraBonesHip` or
+`-v /path/to/UltraBones100k:/mnt/UltraBones100k` before `neuralbonereg`. Everything is already
 installed in the image; prepare the data (see [Dataset](#3-dataset)) and run it as below.
 
 ### Running
 
 From the repository root:
 
-UltraBonesHip (reconstructed automatically on first run, see [Dataset](#3-dataset)):
+UltraBonesHip v2 (auto-downloaded from Hugging Face if absent):
+
+```bash
+python main_UltraBonesHip.py --config configs/UltraBonesHip_v2.yaml
+```
+
+UltraBonesHip v1 (after the reconstruction, see [Dataset](#3-dataset)):
 
 ```bash
 python main_UltraBonesHip.py --config configs/UltraBonesHip.yaml
@@ -260,7 +293,23 @@ observed region of the CT surface. **RR** (registration recall) = fraction of ru
 | p95 | 4.78 | 3.76 | 1.31 | 6.84 |
 | **mean ± std** | **2.12 ± 1.32** | **1.72 ± 1.12** | **0.72 ± 0.22** | **2.26 ± 1.75** |
 
-### UltraBonesHip (femur & pelvis)
+### UltraBonesHip v2 (femur & pelvis)
+
+5 specimens × {left_femur, right_femur, pelvis} = 15 clouds × 20 runs (300 trials). **RR = 1.000 (300 / 300).**
+
+| percentile | RTE (mm) | RRE (°) | CD (mm) | HD95 (mm) |
+|---|---|---|---|---|
+| p25 | 1.13 | 0.52 | 0.95 | 1.95 |
+| p50 (median) | 1.41 | 0.82 | 3.66 | 14.32 |
+| p75 | 2.02 | 1.26 | 6.85 | 31.08 |
+| p90 | 2.61 | 2.17 | 7.24 | 47.40 |
+| p95 | 2.79 | 2.72 | 9.00 | 68.08 |
+| **mean ± std** | **1.61 ± 0.65** | **1.03 ± 0.77** | **3.92 ± 2.83** | **20.04 ± 19.62** |
+
+CD and HD95 are larger than for v1 because the v2 point clouds retain segmentation errors: both metrics include
+all points, also those that do not lie on bone.
+
+### UltraBonesHip v1 (femur & pelvis)
 
 5 specimens × {left_femur, right_femur, pelvis} = 15 clouds × 10 runs (150 trials). **RR = 0.940 (141 / 150).**
 
@@ -296,6 +345,7 @@ Key fields:
 
 - `show_registration_visualization`: opens an Open3D viewer when `true`
 - `specimens` and `anatomies`: which specimen IDs × anatomies to register (UltraBonesHip runs the full dataset by default; missing pairs are skipped)
+- `hf_repo`: the Hugging Face dataset to download if the data is absent (SpineDepth, UltraBonesHip v2)
 - `preoperative_data_dir`: directory containing preoperative meshes
 - `intraoperative_data_dir`: directory containing intraoperative point clouds
 - `checkpoint_root`: root directory for NeuralUDF checkpoints
@@ -304,6 +354,8 @@ Key fields:
 - `size_coarse_pcd`: number of sampled points used for the coarse registration branch
 - `refine_heads`: number of top candidate transformations kept for refinement
 - `num_optimization_steps`: number of optimization iterations used during registration
+- `score_mode` and `trim_keep`: `trimmed` scores a pose by the closest `trim_keep` share of the points, `mean` by all of them
+- `pelvis_score_mode` and `pelvis_trim_keep`: the same for the pelvis of UltraBonesHip (without them: `mean`)
 - `num_runs`: number of randomized perturbation trials
 
 ## 7. Code reference
@@ -317,7 +369,9 @@ This code is adapted from the following repositories (many thanks to the contrib
 - **The registration loss is sensitive to noise.** Pose hypotheses are scored by the
   preoperative unsigned distance field, so off-surface (noisy) points degrade the score,
   which is why the intraoperative point clouds are aggressively denoised before registration.
-  More advanced loss/score formulations could relax this requirement: for example, taking
+  Scoring a pose by its closest points only (`score_mode: trimmed`) relaxes this: the clouds of
+  UltraBonesHip v2 are registered with nearly all their noise.
+  More advanced loss/score formulations could relax it further: for example, taking
   **surface-normal direction alignment** into account (matching the intraoperative cloud
   normals to the UDF gradient), or integrating a per-point **bone-mask probability or noise
   probability** into the loss so that uncertain points contribute less.

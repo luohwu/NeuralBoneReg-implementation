@@ -3,9 +3,10 @@
 Registers the reconstructed ultrasound point cloud against the preoperative CT model for
 every (specimen, anatomy) case in the dataset. The registration and evaluation live in
 ``registration_core.py``; this module only adds the UltraBonesHip file naming
-(``specimenNN_<anatomy>``), the per-anatomy score routing, and the case loop.
+(``specimenNN_<anatomy>``), the per-anatomy score routing, the download of v2, and the case loop.
 
-Run:  python main_UltraBonesHip.py --config configs/UltraBonesHip.yaml
+Run:  python main_UltraBonesHip.py --config configs/UltraBonesHip_v2.yaml   (v2: downloads its data)
+      python main_UltraBonesHip.py --config configs/UltraBonesHip.yaml      (v1: run the reconstruction first)
 """
 import argparse
 import os
@@ -24,17 +25,41 @@ def case_stem(specimen_id, anatomy):
     return f"specimen{specimen_id:02d}_{anatomy}"
 
 
+def ensure_dataset(hf_repo):
+    """Download the pairs of point cloud and CT mesh of UltraBonesHip v2 (33 MB) if they are absent locally.
+
+    They lie in the ``registration/`` folder of the dataset on the Hugging Face Hub, which is kept
+    below ``./data/UltraBonesHip_v2``. The ultrasound images of the dataset (85 GB) are not fetched.
+    """
+    pre = core.PREOPERATIVE_DATA_DIR
+    if os.path.isdir(pre) and any(name.endswith(".stl") for name in os.listdir(pre)):
+        return
+    root = os.path.dirname(os.path.dirname(os.path.normpath(pre)))
+    print(f"UltraBonesHip v2 not found at {root}; downloading from Hugging Face ({hf_repo}) ...")
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(
+        repo_id=hf_repo, repo_type="dataset", allow_patterns="registration/*", local_dir=root
+    )
+    print(f"  downloaded to {root}")
+
+
 def main(config_file):
     config = core.initialize_runtime(config_file)
     specimens = config.get("specimens", DEFAULT_SPECIMENS)
     anatomies = config.get("anatomies", DEFAULT_ANATOMIES)
-    # The config's score is the FEMUR score (ships trimmed/0.6); the pelvis is routed to
+    if config.get("hf_repo"):
+        ensure_dataset(config["hf_repo"])
+    # The config's score is the FEMUR score (v1 ships trimmed/0.6); the pelvis is routed to
     # "mean" per case below (trimming unbalances its two-sided shape -- discards one
-    # hemipelvis and slides the L/R balance, sp01 pelvis ~3.8deg -> ~5.5deg). initialize_runtime
-    # already set core.SCORE_MODE/TRIM_KEEP from the config; capture them as the femur score
-    # since the loop overrides them per anatomy.
+    # hemipelvis and slides the L/R balance, sp01 pelvis ~3.8deg -> ~5.5deg), unless the config
+    # gives it a score of its own (v2: trimmed/0.65, because its clouds keep their noise).
+    # initialize_runtime already set core.SCORE_MODE/TRIM_KEEP from the config; capture them as
+    # the femur score since the loop overrides them per anatomy.
     femur_score_mode = core.SCORE_MODE
     femur_trim_keep = core.TRIM_KEEP
+    pelvis_score_mode = config.get("pelvis_score_mode", "mean")
+    pelvis_trim_keep = float(config.get("pelvis_trim_keep", 1.0))
 
     all_metrics = []
     for specimen_id in specimens:
@@ -46,11 +71,11 @@ def main(config_file):
                 print(f"[skip] missing pair: {stem}")
                 continue
 
-            # Per-anatomy score routing: the pelvis uses plain "mean"; the femur uses the
-            # config's trimmed score. Reset every iteration because the previous pelvis case
-            # overrode the globals.
+            # Per-anatomy score routing: the pelvis uses its own score (plain "mean" by default);
+            # the femur uses the config's trimmed score. Reset every iteration because the
+            # previous pelvis case overrode the globals.
             if anatomy == "pelvis":
-                core.SCORE_MODE, core.TRIM_KEEP = "mean", 1.0
+                core.SCORE_MODE, core.TRIM_KEEP = pelvis_score_mode, pelvis_trim_keep
             else:
                 core.SCORE_MODE, core.TRIM_KEEP = femur_score_mode, femur_trim_keep
 

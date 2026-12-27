@@ -1,0 +1,39 @@
+# UltraBonesHip v2. main_UltraBonesHip.py downloads the 15 pairs of point cloud and CT mesh (33 MB)
+# from this dataset on its first run, so nothing has to be reconstructed.
+hf_repo: "luohwu/UltraBonesHip-v2"
+
+seed_number: 50
+
+point_cloud_size: 40000
+num_optimization_steps: 1000
+num_sampled_points: 3000
+perturbation_angle_range: 180
+perturbation_translation_range: 500
+
+# Case selection: which specimens x anatomies to register (the full dataset by default).
+specimens: [0, 1, 2, 3, 4]
+anatomies: ["left_femur", "right_femur", "pelvis"]
+num_heads: 5000
+size_coarse_pcd: 512
+refine_heads: 64
+num_runs: 20
+show_registration_visualization: false   # true opens blocking Open3D windows (needs a display); keep false for headless/Docker runs
+
+# Registration score. The clouds keep nearly all their noise (on average 13% of the points, up to 44%, lie
+# more than 5 mm from any bone), so a pose is scored by the closest points only: 50% of those of a femur
+# and 65% of those of a pelvis.
+score_mode: trimmed
+trim_keep: 0.5
+pelvis_score_mode: trimmed
+pelvis_trim_keep: 0.65
+
+# Extract the externally-visible (outer) shell of the preoperative CT mesh before training NeuralUDF
+# (see configs/UltraBonesHip.yaml).
+preop_outer_surface: true
+outer_surface_views: 128
+outer_surface_pixels: 384
+
+preoperative_data_dir: "./data/UltraBonesHip_v2/registration/preoperative"
+intraoperative_data_dir: "./data/UltraBonesHip_v2/registration/intraoperative"
+checkpoint_root: "./checkpoints_NeuralUDF/UltraBonesHip_v2"
+udf_config_file: "./models/NeuralUDF/conf/conf_NeuralUDF.conf"

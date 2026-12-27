@@ -1,7 +1,3 @@
-
-# Claude Code auto-memory (created in-container during testing; never publish)
-.claude-memory/
-
 models_UltraBoneUDF/checkpoints
 .idea
 .vscode/
